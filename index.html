@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>English Club - Hub Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.17.1/firebase-database-compat.js"></script>
+
+    <style>
+        :root { --primary: #1a2a3a; --accent: #3498db; --bg: #f0f2f5; --white: #ffffff; --admin: #e74c3c; }
+        body { font-family: 'Tajawal', sans-serif; margin: 0; background-color: var(--bg); overflow-x: hidden; }
+        header { background: var(--primary); color: white; padding: 10px 0; position: sticky; top: 0; z-index: 1000; }
+        .nav-container { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 0 10px; }
+        nav ul { list-style: none; display: flex; gap: 5px; padding: 0; margin: 0; flex-wrap: wrap; justify-content: center; }
+        nav ul li { cursor: pointer; padding: 6px 12px; border-radius: 15px; background: rgba(255,255,255,0.1); font-size: 0.75rem; font-weight: bold; transition: 0.3s; }
+        nav ul li:hover { background: var(--accent); }
+
+        /* Auth Modal */
+        .modal { display: none; position: fixed; z-index: 3000; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 15px; width: 90%; max-width: 400px; text-align: center; }
+        .modal-content input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; }
+        .auth-btn { width: 100%; padding: 12px; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-top: 10px; }
+        .google-btn { width: 100%; padding: 12px; background: white; color: #555; border: 1px solid #ddd; border-radius: 8px; cursor: pointer; margin-top: 10px; display: flex; align-items: center; justify-content: center; gap: 10px; }
+
+        /* Content Area */
+        .card-container { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px; padding: 15px; max-width: 1200px; margin: auto; }
+        .item-card { background: white; padding: 15px; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.05); position: relative; }
+        .delete-btn { position: absolute; top: 10px; left: 10px; color: red; cursor: pointer; border: 1px solid red; padding: 2px 5px; border-radius: 5px; font-size: 11px; }
+        .card-media-img { width: 100%; border-radius: 10px; margin-top: 10px; max-height: 180px; object-fit: cover; }
+        .action-btn { display: block; text-align: center; background: #27ae60; color: white; padding: 10px; border-radius: 8px; text-decoration: none; margin-top: 10px; font-weight: bold; }
+
+        /* Admin Trigger */
+        .admin-trigger { position: fixed; bottom: 20px; left: 20px; background: var(--admin); color: white; width: 55px; height: 55px; border-radius: 50%; display: none; align-items: center; justify-content: center; cursor: pointer; font-size: 28px; z-index: 2001; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+        #adminPanel { position: fixed; bottom: 85px; left: 5%; right: 5%; background: white; padding: 20px; border-radius: 15px; display: none; z-index: 2000; border-top: 5px solid var(--admin); box-shadow: 0 5px 20px rgba(0,0,0,0.2); }
+
+        .sub-nav { display: flex; justify-content: center; gap: 5px; margin: 15px 0; flex-wrap: wrap; }
+        .sub-nav span { cursor: pointer; padding: 5px 12px; border-radius: 15px; background: #e0e0e0; font-size: 0.75rem; font-weight: bold; }
+        .sub-nav span.active-sub { background: var(--primary); color: white; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="nav-container">
+        <div id="userInfo">جاري التحميل...</div>
+        <nav>
+            <ul>
+                <li onclick="openMainSection('home', 'الرئيسية')">الرئيسية</li>
+                <li onclick="openMainSection('skills', 'المهارات')">المهارات</li>
+                <li onclick="openMainSection('subjects', 'المواد')">المواد</li>
+                <li onclick="openMainSection('summaries', 'الملخصات')">الملخصات</li>
+                <li onclick="openMainSection('videos', 'الشرح')">الشرح</li>
+                <li onclick="openMainSection('novels', 'الروايات')">الروايات</li>
+                <li onclick="openMainSection('community', 'المجتمع')">المجتمع</li>
+                <li onclick="openMainSection('profile', 'بروفايلي')">بروفايلي</li>
+                <li id="authNavBtn" onclick="toggleModal(true)" style="background:var(--accent)">دخول</li>
+                <li id="logoutNavBtn" onclick="handleLogout()" style="display:none; background:var(--admin)">خروج</li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<div id="authModal" class="modal">
+    <div class="modal-content">
+        <h2 id="modalTitle">تسجيل الدخول</h2>
+        <input type="email" id="emailIn" placeholder="البريد الإلكتروني">
+        <input type="password" id="passIn" placeholder="كلمة المرور">
+        <button class="auth-btn" onclick="handleAuth()">تأكيد</button>
+        <button class="google-btn" onclick="handleGoogle()">
+            <img src="https://cdn-icons-png.flaticon.com/512/2991/2991148.png" width="18"> دخول بواسطة جوجل
+        </button>
+        <p style="cursor:pointer; color:var(--accent); margin-top:15px; font-size:13px" onclick="switchAuth()">ليس لديك حساب؟ إنشاء حساب جديد</p>
+        <button onclick="toggleModal(false)" style="background:none; border:none; color:#888; margin-top:10px; cursor:pointer">إغلاق</button>
+    </div>
+</div>
+
+<div id="contentArea">
+    <h2 id="sectionTitle" style="text-align:center; margin-top:20px;">الرئيسية</h2>
+    <div id="subNavigation" class="sub-nav"></div>
+    <div id="itemsGrid" class="card-container"></div>
+</div>
+
+<div id="adminPanel">
+    <input type="text" id="addTitle" placeholder="العنوان">
+    <textarea id="addDesc" placeholder="الوصف..."></textarea>
+    <input type="text" id="addFile" placeholder="رابط الملف (جوجل درايف)">
+    <input type="text" id="addImg" placeholder="رابط الصورة">
+    <select id="addCat"></select>
+    <button onclick="handleUpload()" style="background:#27ae60; color:white; border:none; padding:12px; border-radius:8px; width:100%; cursor:pointer; font-weight:bold">نشر الآن ✅</button>
+</div>
+<div id="adminTrigger" class="admin-trigger" onclick="toggleAdmin()">+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyAt7zw3MtaXUqNSoLo_sxvE8R1dbuV9u-M",
+        authDomain: "english-club-7001c.firebaseapp.com",
+        databaseURL: "https://english-club-7001c-default-rtdb.firebaseio.com",
+        projectId: "english-club-7001c",
+        storageBucket: "english-club-7001c.firebasestorage.app",
+        messagingSenderId: "352084059210",
+        appId: "1:352084059210:web:8fa38dda30c85783fa32b3"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+    const OWNER_EMAIL = "zaidali08090@gmail.com";
+    let isSignUp = false, currentSec = 'home', currentSub = '';
+
+    // متابعة حالة الدخول
+    auth.onAuthStateChanged(user => {
+        const adminBtn = document.getElementById('adminTrigger');
+        if (user) {
+            document.getElementById('userInfo').innerText = `👋 أهلاً: ${user.displayName || user.email.split('@')[0]}`;
+            document.getElementById('authNavBtn').style.display = 'none';
+            document.getElementById('logoutNavBtn').style.display = 'block';
+            if (user.email === OWNER_EMAIL) adminBtn.style.display = 'flex';
+            toggleModal(false);
+        } else {
+            document.getElementById('userInfo').innerText = "وضع الزائر";
+            document.getElementById('authNavBtn').style.display = 'block';
+            document.getElementById('logoutNavBtn').style.display = 'none';
+            adminBtn.style.display = 'none';
+        }
+        openMainSection('home', 'الرئيسية');
+    });
+
+    function toggleModal(s) { document.getElementById('authModal').style.display = s ? 'flex' : 'none'; }
+    function switchAuth() { 
+        isSignUp = !isSignUp;
+        document.getElementById('modalTitle').innerText = isSignUp ? "إنشاء حساب" : "تسجيل الدخول";
+    }
+
+    async function handleAuth() {
+        const e = document.getElementById('emailIn').value, p = document.getElementById('passIn').value;
+        try {
+            if (isSignUp) {
+                const res = await auth.createUserWithEmailAndPassword(e, p);
+                await res.user.sendEmailVerification();
+                alert("تم إنشاء الحساب! تفقد بريدك لتفعيله.");
+            } else await auth.signInWithEmailAndPassword(e, p);
+        } catch (err) { alert(err.message); }
+    }
+
+    function handleGoogle() { auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => alert(e.message)); }
+    function handleLogout() { auth.signOut(); location.reload(); }
+
+    // إدارة المحتوى
+    function openMainSection(sec, title) {
+        currentSec = sec;
+        document.getElementById('sectionTitle').innerText = title;
+        const subNav = document.getElementById('subNavigation');
+        subNav.innerHTML = '';
+        updateAdminCats(sec);
+
+        if (sec === 'skills') renderSubNav(['A1', 'A2', 'B1', 'B2', 'C1']);
+        else if (['subjects', 'summaries', 'videos'].includes(sec)) renderSubNav(['لغويات', 'أدب', 'أخرى']);
+        
+        loadData();
+    }
+
+    function renderSubNav(list) {
+        currentSub = list[0];
+        list.forEach((f, i) => {
+            document.getElementById('subNavigation').innerHTML += `<span class="${i===0?'active-sub':''}" onclick="setFilter('${f}', this)">${f}</span>`;
+        });
+    }
+
+    function setFilter(f, el) {
+        currentSub = f;
+        document.querySelectorAll('.sub-nav span').forEach(s => s.classList.remove('active-sub'));
+        el.classList.add('active-sub');
+        loadData();
+    }
+
+    function loadData() {
+        db.ref(`data/${currentSec}`).on('value', snap => {
+            const grid = document.getElementById('itemsGrid');
+            grid.innerHTML = '';
+            snap.forEach(child => {
+                const item = child.val();
+                if (currentSub && item.category !== currentSub) return;
+                const delBtn = (auth.currentUser?.email === OWNER_EMAIL) ? `<span class="delete-btn" onclick="deleteItem('${child.key}')">حذف</span>` : '';
+                grid.innerHTML += `<div class="item-card">${delBtn}<h3>${item.title}</h3><p>${item.desc || ''}</p>
+                ${item.imageUrl ? `<img src="${item.imageUrl}" class="card-media-img">` : ''}
+                ${item.fileUrl ? `<a href="${item.fileUrl}" target="_blank" class="action-btn">عرض الملف</a>` : ''}</div>`;
+            });
+        });
+    }
+
+    // إدارة المالك
+    function toggleAdmin() { const p = document.getElementById('adminPanel'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; }
+    function updateAdminCats(sec) {
+        const s = document.getElementById('addCat');
+        if (sec === 'skills') s.innerHTML = '<option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option>';
+        else s.innerHTML = '<option value="لغويات">لغويات</option><option value="أدب">أدب</option><option value="أخرى">أخرى</option>';
+    }
+    async function handleUpload() {
+        const item = { title: document.getElementById('addTitle').value, desc: document.getElementById('addDesc').value, fileUrl: document.getElementById('addFile').value, imageUrl: document.getElementById('addImg').value, category: document.getElementById('addCat').value };
+        if(!item.title) return alert("العنوان مطلوب");
+        await db.ref(`data/${currentSec}`).push(item);
+        ['addTitle', 'addDesc', 'addFile', 'addImg'].forEach(id => document.getElementById(id).value = '');
+        toggleAdmin();
+    }
+    function deleteItem(id) { if(confirm("حذف هذا العنصر؟")) db.ref(`data/${currentSec}/${id}`).remove(); }
+</script>
+</body>
+</html>
